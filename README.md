@@ -6,9 +6,11 @@ Fast one-off AI from the terminal, powered by OpenAI Codex subscription auth.
 
 ## Why Go
 
-The binary starts quickly, has no runtime package manager, and uses only the Go standard library. It is designed for scripts, text filters, launchers, and other places where you want one model call and then exit.
+The standard-library Go implementation (`go.mod`) serves short-lived script and text-filter calls. The motivation is recorded in [ADR 0001](docs/adr/0001-subscription-cli.md#why-a-go-binary); no startup benchmark is claimed.
 
 ## Auth
+
+Implementation: `cmd/blitz/main.go#loadCodexLikeAuth`.
 
 Use your OpenAI/Codex subscription login:
 
@@ -35,9 +37,11 @@ codex login
 cat input.txt | blitz
 ```
 
-`blitz` is intentionally subscription-only. It does not support API keys or custom endpoints.
+`blitz` is intentionally subscription-only. It does not support API keys or custom endpoints; see the [scope boundary](docs/out-of-scope/api-keys-and-custom-endpoints.md).
 
 ## Usage
+
+Implementation: `cmd/blitz/main.go#run`.
 
 ```sh
 blitz "Tell me a joke"
@@ -48,7 +52,7 @@ blitz status
 
 ## Defaults
 
-Built-in defaults use `gpt-5.4`, reasoning off, and fast mode on. Codex requires streamed Responses requests, so `blitz` always streams internally and prints output as it arrives. See effective defaults with:
+Built-in defaults are set in `cmd/blitz/main.go#initialConfig`. Requests stream internally (`cmd/blitz/main.go#codexRequestBody`) and print parsed events (`cmd/blitz/main.go#readSSE`). See effective defaults with:
 
 ```sh
 blitz
@@ -69,6 +73,8 @@ blitz config unset reasoning
 Supported config keys: `model`, `codex-home`, `skills-dir`, `prompt`, `reasoning`, `max-output-tokens`, `timeout`, and `fast`.
 
 ## Skills
+
+Implementation: `cmd/blitz/main.go#discoverSkills`.
 
 Skills are saved system prompts. Put Markdown files in `~/.blitz/skills`; the filename without `.md` becomes a flag:
 
@@ -99,26 +105,11 @@ blitz --transcript "Hello world ähm hmm here i am"
 
 ## Fast mode implementation
 
-The user-facing abstraction is `fast`.
-
-As of the current Codex implementation, Codex maps Fast mode to the Responses API request field:
-
-```json
-{"service_tier":"priority"}
-```
-
-`blitz` follows that behavior: when `fast` is true, it sends `service_tier: "priority"`. There is intentionally no user-facing service-tier setting; if Codex changes how Fast mode is represented, update this section and the `codexRequestBody` implementation.
-
-Codex also currently builds Responses requests with `stream: true`, and the Codex backend rejects `stream: false` with `Stream must be set to true`. `blitz` therefore always sends `stream: true` and reads server-sent events (SSE).
-
-Reference checked against `openai/codex`:
-
-- `ServiceTier::Fast.request_value()` returns `"priority"`.
-- `ServiceTier::Flex.request_value()` returns `"flex"`.
-- `ResponsesApiRequest` is constructed with `stream: true`.
-- Fast mode is feature-gated in Codex and defaults enabled there.
+Fast mode and always-streamed requests are enforced by `cmd/blitz/main.go#codexRequestBody`; SSE parsing is `cmd/blitz/main.go#readSSE`. Historical upstream observations and the reason for this mapping are preserved in [ADR 0001](docs/adr/0001-subscription-cli.md#historical-compatibility-observations), with their evidence limits.
 
 ## Flags
+
+Implementation: `cmd/blitz/main.go#printUsage`.
 
 ```text
 -model             model name, default gpt-5.4
@@ -145,14 +136,7 @@ CODEX_HOME
 
 ## Build
 
-This repo was built with Go via `mise`:
-
-```sh
-mise x go@1.26.10 -- go test ./...
-mise x go@1.26.10 -- go build -o blitz ./cmd/blitz
-```
-
-If Go is installed normally:
+Use Go compatible with `go.mod`; see [development](docs/agents/development.md) for the hook and verification toolbox:
 
 ```sh
 go test ./...
@@ -162,20 +146,3 @@ go build -o blitz ./cmd/blitz
 ## License
 
 MIT
-
-## Implementation Notes
-
-The Codex subscription path follows the current OpenAI Codex and Pi patterns:
-
-- Codex stores ChatGPT login tokens in `$CODEX_HOME/auth.json`.
-- Pi documents ChatGPT Plus/Pro Codex subscription auth through `/login`, with tokens in `~/.pi/agent/auth.json`.
-- Both use ChatGPT OAuth tokens and call the Codex Responses endpoint at `https://chatgpt.com/backend-api/codex/responses`.
-
-`blitz` keeps its own login tokens in `~/.blitz/auth.json`, refreshes them when the access token is near expiry, and uses the Codex-compatible headers:
-
-```text
-Authorization: Bearer <access_token>
-chatgpt-account-id: <account_id>
-OpenAI-Beta: responses=experimental
-originator: blitz
-```

@@ -2,3 +2,6 @@
 *.test
 coverage.out
 .DS_Store
+
+/.kitchen/
+/__pycache__/
