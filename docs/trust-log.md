@@ -6,7 +6,7 @@
 - Decision: Daniel, "Alle aktiven jetzt" (migrate all active repos now), "Pauschal, Abweichungen im PR" (accept each proposed toolbox, objections in the PR) and "Du, nach CI + Review" (the orchestrating agent merges after green CI and a clean cross-family review); T3 thread of 2026-12-10.
 - Scope: this migration PR; merged by the orchestrating agent after green CI on the head, a clean cross-family review with nothing weakened, and the deploy check afterwards.
 - Rule: none.
-- Link: PR_URL
+- Link: https://github.com/dasomji/blitz/pull/1
 
 ## 2026-12-10 · User runtime storage
 - Case: preserve runtime OAuth credentials and user output behavior without making public CLI users depend on maintainer infrastructure.
@@ -14,4 +14,4 @@
 - Decision: Daniel, "Nutzer-Sache, n.a."; DECISIONS.md items 10+11 in the migration T3 thread of 2026-12-10.
 - Scope: this migration PR; runtime inputs and outputs belong to the user.
 - Rule: none.
-- Link: PR_URL
+- Link: https://github.com/dasomji/blitz/pull/1
